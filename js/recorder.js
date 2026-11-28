@@ -118,37 +118,40 @@
         phoneScreen.appendChild(toastElement);
     }
 
-    function setStatus(message, duration = 2800, isError = false) {
-        // Запазваме досегашното поведение:
-        // обичайните статуси не се показват на тестерите.
-        if (!isError) return;
+    
+    function setStatus(message, duration = 8000, isError = false) {
+     if (!isError) {
+         console.info('[Recorder Status]', message);
+            return;
+     }
 
-        createToast();
+     createToast();
 
-        if (statusElement) {
-            statusElement.textContent = 'Не можа да се запише.';
-            statusElement.hidden = true;
-        }
+     const diagnosticMessage = String(message);
 
-        if (!toastElement) return;
+     if (statusElement) {
+        statusElement.textContent = diagnosticMessage;
+        statusElement.hidden = false;
+     }
 
-        toastElement.textContent = 'Не можа да се запише.';
+        if (!toastElement) {
+         console.error('[Recorder Diagnostic]', diagnosticMessage);
+          return;
+     }
+
+        toastElement.textContent = diagnosticMessage;
         toastElement.style.opacity = '1';
 
         if (toastTimeout) {
-            clearTimeout(toastTimeout);
-        }
+         clearTimeout(toastTimeout);
+     }
 
-        toastTimeout = setTimeout(() => {
-            if (toastElement) {
-                toastElement.style.opacity = '0';
-            }
-        }, duration);
+     toastTimeout = setTimeout(() => {
+         if (toastElement) {
+             toastElement.style.opacity = '0';
+         }
+     }, duration);
     }
-
-    /* =====================================================
-       6. SUPPORTED VIDEO FORMAT
-       ===================================================== */
 
     function getSupportedMimeType() {
         if (!window.MediaRecorder) {
@@ -495,20 +498,25 @@
                 'Камерата е активна. Записът започна.'
             );
 
+        
         } catch (error) {
-            console.error(
-                '[Recorder] Could not start recording:',
-                error
-            );
+        console.error('[DIAGNOSTIC][START]', {
+             name: error?.name,
+             message: error?.message,
+             secureContext: window.isSecureContext,
+                mediaDevicesAvailable: !!navigator.mediaDevices,
+                mediaRecorderAvailable: !!window.MediaRecorder
+       });
 
-            setStatus(
-                'Не можа да се запише.',
-                4500,
-                true
-            );
+      setStatus(
+            `ГРЕШКА ПРИ СТАРТИРАНЕ: ${error?.name || 'Error'} — ${error?.message || error}`,
+            12000,
+            true
+             );
 
-            setButtonStates(false);
-        }
+         setButtonStates(false);
+         }
+
     }
 
     /* =====================================================
@@ -632,18 +640,23 @@
             // Upload stays successful even if prediction fails.
             await runPrediction(result.id);
 
+        
         } catch (error) {
-            console.error(
-                '[Recorder] Грешка при запис или изпращане:',
-                error
-            );
+           console.error('[DIAGNOSTIC][UPLOAD]', {
+                name: error?.name,
+                message: error?.message,
+             apiBaseUrl: API_BASE_URL,
+                pageUrl: window.location.href
+           });
 
-            setStatus(
-                'Не можа да се запише.',
-                4500,
-                true
+         setStatus(
+                `ГРЕШКА ПРИ КАЧВАНЕ: ${error?.name || 'Error'} — ${error?.message || error}`,
+                12000,
+               true
             );
         }
+
+        
     }
 
     /* =====================================================
@@ -713,16 +726,22 @@
 
             return prediction;
 
-        } catch (error) {
-            // Видеото вече е качено.
-            // Грешка в AI не изтрива и не отменя записа.
-            console.error(
-                '[Translate AI] Грешка при разпознаването:',
-                error
-            );
+           } catch (error) {
+             console.error('[DIAGNOSTIC][AI]', {
+             name: error?.name,
+             message: error?.message,
+             apiBaseUrl: API_BASE_URL,
+             recordingId
+           });
 
-            return null;
-        }
+           setStatus(
+               `ВИДЕОТО Е КАЧЕНО, НО AI ГРЕШКА: ${error?.name || 'Error'} — ${error?.message || error}`,
+                12000,
+                true
+           );
+
+           return null;
+        }       
     }
 
     /* =====================================================
