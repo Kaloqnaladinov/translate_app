@@ -59,6 +59,12 @@ from .recorder import (
     save_video_upload,
 )
 
+from .name_recognition import (
+    NameRecognitionError,
+    recognize_named_entities,
+)
+
+
 
 # ---------------------------------------------------------------------
 # Configuration
@@ -230,6 +236,11 @@ class LabelUpdate(BaseModel):
 
     label: Optional[str] = None
 
+class TextAnalysisRequest(BaseModel):
+    """Request body for Bulgarian text analysis."""
+
+    text: str
+
 
 # ---------------------------------------------------------------------
 # Health
@@ -243,6 +254,43 @@ def health() -> dict:
         "status": "ok",
         "service": SERVICE_NAME,
         "version": API_VERSION,
+    }
+
+# ---------------------------------------------------------------------
+# Bulgarian text analysis / named entity recognition
+# ---------------------------------------------------------------------
+
+@app.post("/api/text/analyze")
+def analyze_text(body: TextAnalysisRequest) -> dict:
+    """Recognize people, locations and organizations in text."""
+
+    text = body.text.strip()
+
+    if not text:
+        raise HTTPException(
+            status_code=422,
+            detail="Text cannot be empty.",
+        )
+
+    if len(text) > 1000:
+        raise HTTPException(
+            status_code=422,
+            detail="Text cannot exceed 1000 characters.",
+        )
+
+    try:
+        entities = recognize_named_entities(text)
+
+    except NameRecognitionError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Bulgarian name recognition is unavailable.",
+        ) from exc
+
+    return {
+        "status": "success",
+        "text": text,
+        "entities": entities,
     }
 
 
