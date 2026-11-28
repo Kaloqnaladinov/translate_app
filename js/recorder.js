@@ -519,6 +519,12 @@
 
          setButtonStates(false);
          }
+         if (openTranslationButton) {
+    openTranslationButton.hidden = true;
+}
+
+sessionStorage.removeItem('translateAppRecognizedText');
+sessionStorage.removeItem('translateAppRecognitionConfidence');
 
     }
 
