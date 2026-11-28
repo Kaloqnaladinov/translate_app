@@ -29,6 +29,7 @@
     const bodyElement = personContainer?.querySelector('.body');
 
     const playButton = document.querySelector('.play-btn');
+    const stopButton = document.querySelector('.stop-btn');
     const openTranslationButton = document.querySelector(
     '#openTranslationButton'
 );
@@ -1055,11 +1056,7 @@ if (recognizedText) {
             }
         );
     }
-if (openTranslationButton) {
-    openTranslationButton.addEventListener('click', function () {
-        window.location.href = 'tekst.html';
-    });
-}
+
     /* =====================================================
        18. PAGE CLEANUP
        ===================================================== */
