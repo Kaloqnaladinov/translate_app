@@ -126,6 +126,27 @@
     <!-- Универсална 3D система за жестове -->
 
     <script type="module" src="js/avatar.js"></script>
+    <script>
+document.addEventListener('DOMContentLoaded', function () {
+    const textInput = document.getElementById('textInput');
+    const textStatus = document.getElementById('textStatus');
+
+    const recognizedText = sessionStorage.getItem(
+        'translateAppRecognizedText'
+    );
+
+    if (recognizedText && textInput) {
+        textInput.value = recognizedText;
+
+        if (textStatus) {
+            textStatus.textContent =
+                'AI разпозна текста. Можеш да го редактираш.';
+        }
+
+        sessionStorage.removeItem('translateAppRecognizedText');
+    }
+});
+</script>
 
 </body>
 </html>

@@ -29,7 +29,9 @@
     const bodyElement = personContainer?.querySelector('.body');
 
     const playButton = document.querySelector('.play-btn');
-    const stopButton = document.querySelector('.stop-btn');
+    const openTranslationButton = document.querySelector(
+    '#openTranslationButton'
+);
 
     const switchCameraButton =
         document.querySelector('#switch-camera');
@@ -702,6 +704,26 @@
 
             const prediction =
                 predictionResult.prediction;
+                // Запазваме разпознатия текст за tekst.html.
+const recognizedText = String(
+    prediction.predicted_label || ''
+).trim();
+
+if (recognizedText) {
+    sessionStorage.setItem(
+        'translateAppRecognizedText',
+        recognizedText
+    );
+
+    sessionStorage.setItem(
+        'translateAppRecognitionConfidence',
+        String(prediction.confidence ?? '')
+    );
+
+    if (openTranslationButton) {
+        openTranslationButton.hidden = false;
+    }
+}
 
             console.info(
                 '[Translate AI] РАЗПОЗНАТ ЖЕСТ:',
@@ -1008,6 +1030,11 @@
             stopRecording
         );
     }
+    if (openTranslationButton) {
+    openTranslationButton.addEventListener('click', function () {
+        window.location.href = 'tekst.html';
+    });
+}
 
     if (switchCameraButton) {
         switchCameraButton.addEventListener(
@@ -1028,7 +1055,11 @@
             }
         );
     }
-
+if (openTranslationButton) {
+    openTranslationButton.addEventListener('click', function () {
+        window.location.href = 'tekst.html';
+    });
+}
     /* =====================================================
        18. PAGE CLEANUP
        ===================================================== */
