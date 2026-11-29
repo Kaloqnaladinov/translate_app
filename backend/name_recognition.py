@@ -70,7 +70,7 @@ def recognize_named_entities(text: str) -> list[dict[str, Any]]:
 
     try:
         ner = _get_pipeline()
-        predictions = ner(text, truncation=True)
+        predictions = ner(text)
 
     except Exception as exc:
         raise NameRecognitionError(
