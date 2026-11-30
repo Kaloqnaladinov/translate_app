@@ -111,6 +111,7 @@ print("\n========== CREATE FINGER ANIMATION ==========")
 
 processed_frames = 0
 last_frame_number = 1
+angle_state = {}
 
 for frame_index, frame_data in enumerate(frames):
     hand = frame_data.get("left_hand")
@@ -126,6 +127,7 @@ for frame_index, frame_data in enumerate(frames):
         frame_number,
         finger_bones,
         local_axes,
+        angle_state,
     ):
         processed_frames += 1
 
