@@ -1,22 +1,19 @@
 import bpy
 from pathlib import Path
+from mathutils import Vector
 
 # Път до 3D модела
 MODEL = Path(r"C:\Users\Pmg\Desktop\app\assets\models\Athletic_man.glb")
 
-print("\\n========== MODEL CHECK ==========")
+print("\n========== MODEL CHECK ==========")
 
 if not MODEL.exists():
     raise FileNotFoundError(f"Model not found: {MODEL}")
 
-# Изчистваме сцената, за да няма дублирани ригове от предишно пускане.
-bpy.ops.object.select_all(action="SELECT")
-bpy.ops.object.delete(use_global=False)
-
-# Импортиране на GLB модела
+# Импортиране на GLB модела в текущата сцена.
 bpy.ops.import_scene.gltf(filepath=str(MODEL))
 
-print("\\n========== ARMATURE / PARENTING DIAGNOSTIC ==========")
+print("\n========== ARMATURE / PARENTING DIAGNOSTIC ==========")
 
 armatures = [obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE"]
 
@@ -29,7 +26,7 @@ KEYWORDS = (
 )
 
 for armature in armatures:
-    print(f"\\n=== ARMATURE: {armature.name} ===")
+    print(f"\n=== ARMATURE: {armature.name} ===")
     print(f"Total bones: {len(armature.data.bones)}")
 
     # Включваме костите на ръката и всички техни родители,
@@ -51,9 +48,9 @@ for armature in armatures:
         tail = tuple(round(v, 4) for v in bone.tail_local)
 
         matrix = bone.matrix_local.to_3x3()
-        x_axis = tuple(round(v, 4) for v in (matrix @ __import__("mathutils").Vector((1, 0, 0))))
-        y_axis = tuple(round(v, 4) for v in (matrix @ __import__("mathutils").Vector((0, 1, 0))))
-        z_axis = tuple(round(v, 4) for v in (matrix @ __import__("mathutils").Vector((0, 0, 1))))
+        x_axis = tuple(round(v, 4) for v in (matrix @ Vector((1, 0, 0))))
+        y_axis = tuple(round(v, 4) for v in (matrix @ Vector((0, 1, 0))))
+        z_axis = tuple(round(v, 4) for v in (matrix @ Vector((0, 0, 1))))
 
         print(
             f"BONE: {bone.name} | PARENT: {parent_name} | "
@@ -61,7 +58,7 @@ for armature in armatures:
         )
         print(f"  REST AXES: X={x_axis} Y={y_axis} Z={z_axis}")
 
-print("\\n========== OBJECT PARENTING ==========")
+print("\n========== OBJECT PARENTING ==========")
 for obj in bpy.context.scene.objects:
     if obj.type in {"ARMATURE", "MESH"}:
         parent_name = obj.parent.name if obj.parent else "<NONE>"
@@ -75,4 +72,4 @@ for obj in bpy.context.scene.objects:
             f"PARENT: {parent_name} | ARMATURE MODIFIERS: {armature_modifiers}"
         )
 
-print("\\n========== FINISHED ==========")
+print("\n========== FINISHED ==========")
