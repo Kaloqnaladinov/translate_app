@@ -1,4 +1,3 @@
-
 import bpy
 import json
 import math
@@ -20,6 +19,27 @@ OUTPUT_GLB = ROOT / "1" / "test_letter_a_3.glb"
 OUTPUT_BLEND.parent.mkdir(parents=True, exist_ok=True)
 
 FPS = 30
+
+# ==========================================
+# FINGER BEND CONTROL
+# ==========================================
+
+# Direction for each finger:
+#   1.0  = keep the current bend direction
+#  -1.0  = reverse the bend direction
+#
+# MediaPipe finger numbers:
+#   1 = thumb, 2 = index, 3 = middle,
+#   4 = ring, 5 = pinky
+#
+# To reverse ONLY the index finger, change 2 to -1.0.
+FINGER_BEND_DIRECTION = {
+    1: 1.0,
+    2: 1.0,
+    3: 1.0,
+    4: 1.0,
+    5: 1.0,
+}
 
 # MediaPipe landmark groups:
 # Thumb, Index, Middle, Ring, Pinky
@@ -214,6 +234,11 @@ for frame_data in frames:
                     reversed_points,
                     axis 
                 )
+
+            # Reverse or preserve direction per finger.
+            # The original bend-angle calculation is unchanged.
+            direction = FINGER_BEND_DIRECTION.get(number, 1.0)
+            angle *= direction
 
             bone.rotation_euler.x = angle
 
