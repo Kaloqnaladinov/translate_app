@@ -17,6 +17,20 @@ FINGER_LANDMARKS = {
     "Pinky":  [17, 18, 19, 20],
 }
 
+# For the current left-hand recording, Index and Middle flex in the
+# opposite direction to Ring and Pinky with the rig-derived axis.
+FINGER_DIRECTION = {
+    "Thumb": 1.0,
+    "Index": -1.0,
+    "Middle": -1.0,
+    "Ring": 1.0,
+    "Pinky": 1.0,
+}
+
+# Exponential smoothing: lower values are smoother but add more lag.
+SMOOTHING_ALPHA = 0.35
+ACTIVE_FINGERS = ("Index", "Middle", "Ring", "Pinky")
+
 
 def landmark_vector(point):
     # Keep the coordinate conversion used by the existing recording pipeline.
@@ -91,8 +105,8 @@ def signed_joint_angle(points, palm_axis):
 
 
 def apply_finger_bending(armature, hand_landmarks, frame_number,
-                         finger_bones, local_axes):
-    """Keyframe the two observable flexion joints of each finger."""
+                         finger_bones, local_axes, angle_state=None):
+    """Keyframe flexion joints with per-finger direction and temporal smoothing."""
     if hand_landmarks is None or len(hand_landmarks) != 21:
         return False
 
@@ -110,13 +124,27 @@ def apply_finger_bending(armature, hand_landmarks, frame_number,
         return False
     palm_axis.normalize()
 
-    for finger, points in points_by_finger.items():
+    if angle_state is None:
+        angle_state = {}
+
+    for finger in ACTIVE_FINGERS:
+        points = points_by_finger[finger]
+
         # Joint 1 maps to Mixamo segment 2; joint 2 maps to segment 3.
         for segment, joint_index in ((2, 1), (3, 2)):
-            angle = signed_joint_angle(
+            raw_angle = signed_joint_angle(
                 points[joint_index - 1:joint_index + 2],
                 palm_axis,
             )
+            raw_angle *= FINGER_DIRECTION[finger]
+
+            state_key = (finger, segment)
+            previous = angle_state.get(state_key)
+            angle = (
+                raw_angle if previous is None
+                else previous + SMOOTHING_ALPHA * (raw_angle - previous)
+            )
+            angle_state[state_key] = angle
 
             pose_bone = finger_bones[(finger, segment)]
             pose_bone.rotation_mode = "QUATERNION"
@@ -133,7 +161,7 @@ def apply_finger_bending(armature, hand_landmarks, frame_number,
 
 def reset_finger_pose(finger_bones, frame_number=1):
     """Insert a neutral rotation key for every driven joint."""
-    for finger in FINGER_LANDMARKS:
+    for finger in ACTIVE_FINGERS:
         for segment in (2, 3):
             bone = finger_bones[(finger, segment)]
             bone.rotation_mode = "QUATERNION"
