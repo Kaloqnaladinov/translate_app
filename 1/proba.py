@@ -13,8 +13,8 @@ ROOT = Path(r"C:\Users\Pmg\Desktop\app")
 MODEL = ROOT / "assets" / "models" / "Athletic_man.glb"
 LANDMARKS = ROOT / "dataset" / "processed" / "letters__Sofi_а.landmarks.jsonl"
 
-OUTPUT_BLEND = ROOT / "1" / "test_letter_a_3.blend"
-OUTPUT_GLB = ROOT / "1" / "test_letter_a_3.glb"
+OUTPUT_BLEND = ROOT / "1" / "test_letter_a.blend"
+OUTPUT_GLB = ROOT / "1" / "test_letter_a.glb"
 
 OUTPUT_BLEND.parent.mkdir(parents=True, exist_ok=True)
 
