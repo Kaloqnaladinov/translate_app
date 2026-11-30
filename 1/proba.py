@@ -1,55 +1,31 @@
 import bpy
 import json
-import math
+import sys
 from pathlib import Path
-from mathutils import Vector
 
 # ==========================================
 # PATHS
 # ==========================================
 
 ROOT = Path(r"C:\Users\Pmg\Desktop\app")
+SCRIPT_DIR = Path(__file__).resolve().parent
 
 MODEL = ROOT / "assets" / "models" / "man-idle.glb"
 LANDMARKS = ROOT / "dataset" / "processed" / "letters__Sofi_а.landmarks.jsonl"
 
-OUTPUT_BLEND = ROOT / "1" / "test_letter_a_1.blend"
-OUTPUT_GLB = ROOT / "1" / "test_letter_a_1.glb"
-
-OUTPUT_BLEND.parent.mkdir(parents=True, exist_ok=True)
+OUTPUT_BLEND = SCRIPT_DIR / "test_letter_a_1.blend"
+OUTPUT_GLB = SCRIPT_DIR / "test_letter_a_1.glb"
 
 FPS = 30
 
-# ==========================================
-# FINGER BEND CONTROL
-# ==========================================
-
-# Direction for each finger:
-#   1.0  = keep the current bend direction
-#  -1.0  = reverse the bend direction
-#
-# MediaPipe finger numbers:
-#   1 = thumb, 2 = index, 3 = middle,
-#   4 = ring, 5 = pinky
-#
-# To reverse ONLY the index finger, change 2 to -1.0.
-FINGER_BEND_DIRECTION = {
-    1: 1.0,
-    2: 1.0,
-    3: 1.0,
-    4: 1.0,
-    5: 1.0,
-}
-
-# MediaPipe landmark groups:
-# Thumb, Index, Middle, Ring, Pinky
-FINGERS = {
-    1: [1, 2, 3, 4],
-    2: [5, 6, 7, 8],
-    3: [9, 10, 11, 12],
-    4: [13, 14, 15, 16],
-    5: [17, 18, 19, 20],
-}
+# Import the new finger-bending implementation from the same directory.
+sys.path.insert(0, str(SCRIPT_DIR))
+from finger_bending import (
+    get_rig_bones,
+    rig_flexion_axis,
+    apply_finger_bending,
+    reset_finger_pose,
+)
 
 # ==========================================
 # LOAD MODEL
@@ -58,7 +34,10 @@ FINGERS = {
 print("\n========== IMPORT MODEL ==========")
 
 if not MODEL.exists():
-    raise FileNotFoundError(MODEL)
+    raise FileNotFoundError(f"Model not found: {MODEL}")
+
+if not LANDMARKS.exists():
+    raise FileNotFoundError(f"Landmarks not found: {LANDMARKS}")
 
 bpy.ops.import_scene.gltf(filepath=str(MODEL))
 
@@ -68,12 +47,11 @@ armatures = [
 ]
 
 if len(armatures) != 1:
-    raise RuntimeError(
-        f"Expected 1 armature, found {len(armatures)}"
-    )
+    raise RuntimeError(f"Expected exactly 1 armature, found {len(armatures)}")
 
 armature = armatures[0]
 print("Armature:", armature.name)
+print("Total bones:", len(armature.data.bones))
 
 # ==========================================
 # LOAD LANDMARKS
@@ -82,18 +60,34 @@ print("Armature:", armature.name)
 print("\n========== LOAD LANDMARKS ==========")
 
 frames = []
-
 with LANDMARKS.open("r", encoding="utf-8") as file:
-    for line in file:
+    for line_number, line in enumerate(file, start=1):
+        if not line.strip():
+            continue
         item = json.loads(line)
-
         if item.get("record_type") == "frame":
             frames.append(item)
 
 if not frames:
-    raise RuntimeError("No frames found")
+    raise RuntimeError("No frame records found in landmarks file")
 
 print("Frames:", len(frames))
+
+# ==========================================
+# VALIDATE MIXAMO FINGER BONES
+# ==========================================
+
+print("\n========== VALIDATE MIXAMO FINGER BONES ==========")
+
+finger_bones = get_rig_bones(armature, side="Left")
+for key, pose_bone in finger_bones.items():
+    if key[1] in (2, 3):
+        print("DRIVEN:", pose_bone.name)
+    else:
+        print("FOUND: ", pose_bone.name)
+
+palm_axis, local_axes = rig_flexion_axis(armature, finger_bones)
+print("Rig palm-width axis:", tuple(round(v, 5) for v in palm_axis))
 
 # ==========================================
 # CREATE ACTION
@@ -103,174 +97,56 @@ if armature.animation_data:
     armature.animation_data_clear()
 
 armature.animation_data_create()
-
-action = bpy.data.actions.new("Letter_A_Test")
+action = bpy.data.actions.new("Letter_A_Test_Mixamo_Flexion")
 armature.animation_data.action = action
 
-for pb in armature.pose.bones:
-    pb.rotation_mode = "XYZ"
+# Neutral starting pose for the joints controlled by the new algorithm.
+reset_finger_pose(finger_bones, frame_number=1)
 
 # ==========================================
-# HELPERS
+# RETARGET LEFT HAND
 # ==========================================
 
-def landmark_vector(point):
-    """
-    Convert MediaPipe camera coordinates
-    into a consistent 3D coordinate convention.
-    """
-    return Vector((
-        float(point["x"]),
-        float(point["z"]),
-        -float(point["y"])
-    ))
+print("\n========== CREATE FINGER ANIMATION ==========")
 
+processed_frames = 0
+last_frame_number = 1
 
-def signed_bend(points, axis):
-    """
-    Calculate signed angle between two
-    consecutive finger segments.
-    """
-    a = landmark_vector(points[1]) - landmark_vector(points[0])
-    b = landmark_vector(points[2]) - landmark_vector(points[1])
-
-    if a.length < 1e-7 or b.length < 1e-7:
-        return 0.0
-
-    a.normalize()
-    b.normalize()
-
-    cross = a.cross(b)
-    angle = math.atan2(
-        cross.length,
-        max(-1.0, min(10.0, a.dot(b)))
-    )
-
-    sign = 1.0 if cross.dot(axis) >= 0 else -1.0
-
-    return max(-1.4, min(1.4, angle * sign))
-
-
-def get_finger_bone(number, segment):
-    name = f"finger{number}-{segment}.L"
-    return armature.pose.bones.get(name)
-
-
-# ==========================================
-# VALIDATE BONES
-# ==========================================
-
-print("\n========== VALIDATE FINGER BONES ==========")
-
-finger_bones = {}
-
-for number in FINGERS:
-    for segment in (2, 3):
-        bone = get_finger_bone(number, segment)
-
-        if bone is None:
-            raise RuntimeError(
-                f"Missing bone: finger{number}-{segment}.L"
-            )
-
-        finger_bones[(number, segment)] = bone
-        print("OK:", bone.name)
-
-# ==========================================
-# INITIAL POSE
-# ==========================================
-
-for bone in finger_bones.values():
-    bone.rotation_euler = (0.0, 0.0, 0.0)
-    bone.keyframe_insert(
-        data_path="rotation_euler",
-        frame=1
-    )
-
-# ==========================================
-# RETARGET HAND
-# ==========================================
-
-print("\n========== CREATE ANIMATION ==========")
-
-detected_frames = 0
-
-for frame_data in frames:
-
+for frame_index, frame_data in enumerate(frames):
     hand = frame_data.get("left_hand")
-
     if hand is None or len(hand) != 21:
         continue
 
-    frame_number = int(frame_data["frame_index"]) + 1
+    frame_number = int(frame_data.get("frame_index", frame_index)) + 1
+    last_frame_number = max(last_frame_number, frame_number)
 
-    for number, indices in FINGERS.items():
+    if apply_finger_bending(
+        armature,
+        hand,
+        frame_number,
+        finger_bones,
+        local_axes,
+    ):
+        processed_frames += 1
 
-        points = [hand[i] for i in indices]
+        if processed_frames % 10 == 0:
+            print("Processed hand frames:", processed_frames)
 
-        # Two joints can be estimated from
-        # the three finger segments.
-        for segment in (2, 3):
-
-            bone = finger_bones[(number, segment)]
-
-            # Use the bone's rest local X axis
-            # as the approximate flexion axis.
-            axis = (
-                bone.bone.matrix_local.to_3x3()
-                @ Vector((1.0, 0.0, 0.0))
-            ).normalized()
-
-            if segment == 2:
-                angle = signed_bend(points, axis)
-            else:
-                reversed_points = [
-                    points[1],
-                    points[2],
-                    points[3],
-                ]
-
-                angle = signed_bend(
-                    reversed_points,
-                    axis 
-                )
-
-            # Reverse or preserve direction per finger.
-            # The original bend-angle calculation is unchanged.
-            direction = FINGER_BEND_DIRECTION.get(number, 1.0)
-            angle *= direction
-
-            bone.rotation_euler.x = angle
-
-            bone.keyframe_insert(
-                data_path="rotation_euler",
-                frame=frame_number
-            )
-
-    detected_frames += 1
-
-    if detected_frames % 10 == 0:
-        print(
-            "Processed hand frames:",
-            detected_frames
-        )
-
-if detected_frames == 0:
-    raise RuntimeError("No detected hand frames")
+if processed_frames == 0:
+    raise RuntimeError(
+        "No valid left_hand frames found. Check the landmarks JSONL structure."
+    )
 
 # ==========================================
 # ANIMATION SETTINGS
 # ==========================================
 
 scene = bpy.context.scene
-
 scene.render.fps = FPS
 scene.frame_start = 1
-scene.frame_end = len(frames)
-
+scene.frame_end = max(last_frame_number, 1)
 scene.frame_set(1)
 
-# Linear interpolation for frame-by-frame motion.
 for fcurve in action.fcurves:
     for key in fcurve.keyframe_points:
         key.interpolation = "LINEAR"
@@ -280,11 +156,7 @@ for fcurve in action.fcurves:
 # ==========================================
 
 print("\n========== SAVE BLEND ==========")
-
-bpy.ops.wm.save_as_mainfile(
-    filepath=str(OUTPUT_BLEND)
-)
-
+bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT_BLEND))
 print("BLEND SAVED:", OUTPUT_BLEND)
 
 # ==========================================
@@ -292,16 +164,14 @@ print("BLEND SAVED:", OUTPUT_BLEND)
 # ==========================================
 
 print("\n========== EXPORT GLB ==========")
-
 bpy.ops.export_scene.gltf(
     filepath=str(OUTPUT_GLB),
     export_format="GLB",
     export_animations=True,
-    export_skins=True
+    export_skins=True,
 )
-
 print("GLB EXPORTED:", OUTPUT_GLB)
 
 print("\n========== COMPLETE ==========")
-print("Detected hand frames:", detected_frames)
+print("Processed hand frames:", processed_frames)
 print("Animation:", action.name)
