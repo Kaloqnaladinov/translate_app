@@ -14,8 +14,8 @@ ROOT = Path(r"C:\Users\Pmg\Desktop\app")
 MODEL = ROOT / "assets" / "models" / "Athletic_man.glb"
 LANDMARKS = ROOT / "dataset" / "processed" / "letters__Sofi_а.landmarks.jsonl"
 
-OUTPUT_BLEND = ROOT / "1" / "test_letter_a.blend"
-OUTPUT_GLB = ROOT / "1" / "test_letter_a.glb"
+OUTPUT_BLEND = ROOT / "1" / "test_letter_a_3.blend"
+OUTPUT_GLB = ROOT / "1" / "test_letter_a_3.glb"
 
 OUTPUT_BLEND.parent.mkdir(parents=True, exist_ok=True)
 
@@ -123,7 +123,7 @@ def signed_bend(points, axis):
     cross = a.cross(b)
     angle = math.atan2(
         cross.length,
-        max(-1.0, min(1.0, a.dot(b)))
+        max(-1.0, min(10.0, a.dot(b)))
     )
 
     sign = 1.0 if cross.dot(axis) >= 0 else -1.0
@@ -212,7 +212,7 @@ for frame_data in frames:
 
                 angle = signed_bend(
                     reversed_points,
-                    axis
+                    axis 
                 )
 
             bone.rotation_euler.x = angle
