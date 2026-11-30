@@ -1,4 +1,5 @@
 import bpy
+import csv
 import json
 import sys
 from pathlib import Path
@@ -15,14 +16,19 @@ LANDMARKS = ROOT / "dataset" / "processed" / "letters__Sofi_а.landmarks.jsonl"
 
 OUTPUT_BLEND = SCRIPT_DIR / "test_letter_a_1.blend"
 OUTPUT_GLB = SCRIPT_DIR / "test_letter_a_1.glb"
+DIAGNOSTICS_CSV = SCRIPT_DIR / "finger_diagnostics.csv"
 
 FPS = 30
 
-# Import the new finger-bending implementation from the same directory.
+# Import the finger-bending implementation from the same directory.
 sys.path.insert(0, str(SCRIPT_DIR))
 from finger_bending import (
+    FINGER_LANDMARKS,
+    FINGER_DIRECTION,
     get_rig_bones,
     rig_flexion_axis,
+    landmark_vector,
+    signed_joint_angle,
     apply_finger_bending,
     reset_finger_pose,
 )
@@ -100,11 +106,10 @@ armature.animation_data_create()
 action = bpy.data.actions.new("Letter_A_Test_Mixamo_Flexion")
 armature.animation_data.action = action
 
-# Neutral starting pose for the joints controlled by the new algorithm.
 reset_finger_pose(finger_bones, frame_number=1)
 
 # ==========================================
-# RETARGET LEFT HAND
+# RETARGET + RAW ANGLE DIAGNOSTICS
 # ==========================================
 
 print("\n========== CREATE FINGER ANIMATION ==========")
@@ -112,6 +117,7 @@ print("\n========== CREATE FINGER ANIMATION ==========")
 processed_frames = 0
 last_frame_number = 1
 angle_state = {}
+diagnostic_rows = []
 
 for frame_index, frame_data in enumerate(frames):
     hand = frame_data.get("left_hand")
@@ -120,6 +126,41 @@ for frame_index, frame_data in enumerate(frames):
 
     frame_number = int(frame_data.get("frame_index", frame_index)) + 1
     last_frame_number = max(last_frame_number, frame_number)
+
+    # Record the exact input angles used by the current algorithm.
+    # This lets us distinguish landmark instability from rig-rotation issues.
+    points = {
+        finger: [landmark_vector(hand[i]) for i in indices]
+        for finger, indices in FINGER_LANDMARKS.items()
+    }
+
+    palm_axis_frame = (
+        landmark_vector(hand[17]) - landmark_vector(hand[5])
+    )
+
+    if palm_axis_frame.length > 1e-7:
+        palm_axis_frame.normalize()
+
+        for finger in ("Index", "Middle", "Ring", "Pinky"):
+            finger_points = points[finger]
+            angle_values = []
+
+            for segment, joint_index in ((2, 1), (3, 2)):
+                raw_angle = signed_joint_angle(
+                    finger_points[joint_index - 1:joint_index + 2],
+                    palm_axis_frame,
+                )
+                corrected_angle = raw_angle * FINGER_DIRECTION[finger]
+                angle_values.append(corrected_angle)
+
+            diagnostic_rows.append({
+                "frame": frame_number,
+                "finger": finger,
+                "joint_1_rad": angle_values[0],
+                "joint_1_deg": angle_values[0] * 57.29577951308232,
+                "joint_2_rad": angle_values[1],
+                "joint_2_deg": angle_values[1] * 57.29577951308232,
+            })
 
     if apply_finger_bending(
         armature,
@@ -138,6 +179,35 @@ if processed_frames == 0:
     raise RuntimeError(
         "No valid left_hand frames found. Check the landmarks JSONL structure."
     )
+
+# Save a row per finger per frame for numerical diagnosis.
+with DIAGNOSTICS_CSV.open("w", newline="", encoding="utf-8-sig") as csv_file:
+    fieldnames = [
+        "frame",
+        "finger",
+        "joint_1_rad",
+        "joint_1_deg",
+        "joint_2_rad",
+        "joint_2_deg",
+    ]
+    writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
+    writer.writeheader()
+    writer.writerows(diagnostic_rows)
+
+print("ANGLE DIAGNOSTICS:", DIAGNOSTICS_CSV)
+print("Diagnostic rows:", len(diagnostic_rows))
+
+for finger in ("Index", "Middle", "Ring", "Pinky"):
+    rows = [row for row in diagnostic_rows if row["finger"] == finger]
+    if rows:
+        for joint in ("joint_1_deg", "joint_2_deg"):
+            values = [row[joint] for row in rows]
+            print(
+                f"{finger} {joint}: "
+                f"min={min(values):.2f}, "
+                f"max={max(values):.2f}, "
+                f"range={(max(values) - min(values)):.2f}"
+            )
 
 # ==========================================
 # ANIMATION SETTINGS
