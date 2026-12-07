@@ -1,0 +1,88 @@
+/* =========================================================
+   INDEX — DESKTOP LAYOUT
+   Само за широки екрани. Мобилният изглед остава непроменен.
+   ========================================================= */
+
+@media (min-width: 768px) {
+    .menu-screen {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 100%;
+        padding: clamp(36px, 5vh, 72px) clamp(32px, 6vw, 100px);
+        justify-content: center;
+        align-items: center;
+        gap: clamp(24px, 4vh, 48px);
+    }
+
+    .menu-heading {
+        width: 100%;
+        margin: 0;
+    }
+
+    .menu-heading h1 {
+        font-size: clamp(38px, 3.2vw, 54px);
+        letter-spacing: -1.6px;
+    }
+
+    .brand-mark {
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 14px;
+        border-radius: 14px;
+        font-size: 22px;
+    }
+
+    .main-buttons {
+        width: 100%;
+        max-width: 820px;
+        flex-direction: row;
+        justify-content: center;
+        align-items: stretch;
+        gap: clamp(22px, 3vw, 44px);
+    }
+
+    .btn-large {
+        box-sizing: border-box;
+        flex: 1 1 0;
+        width: auto;
+        max-width: 380px;
+        min-height: clamp(128px, 17vh, 180px);
+        padding: clamp(24px, 2.5vw, 38px);
+        border-radius: 24px;
+        font-size: clamp(25px, 2.2vw, 34px);
+        gap: 20px;
+    }
+
+    .btn-large span:last-child {
+        flex: 0 0 auto;
+        font-size: clamp(36px, 3vw, 48px);
+    }
+
+    .guide-link {
+        width: auto;
+        max-width: 340px;
+        min-height: 50px;
+        margin: 0;
+        padding: 12px 24px;
+        font-size: 16px;
+    }
+
+    .bottom-buttons {
+        width: 100%;
+        flex-direction: row;
+        justify-content: center;
+        align-items: stretch;
+        gap: 22px;
+    }
+
+    .btn-small {
+        box-sizing: border-box;
+        width: auto;
+        min-width: 220px;
+        max-width: 280px;
+        min-height: 66px;
+        padding: 14px 24px;
+        font-size: 16px;
+        border-radius: 16px;
+    }
+}
