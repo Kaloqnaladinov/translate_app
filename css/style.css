@@ -562,6 +562,40 @@ body {
 }
 
 /* =========================================================
+   АДАПТАЦИЯ ЗА ДЕСКТОП — ПЪЛЕН ЕКРАН
+   ========================================================= */
+
+@media (min-width: 481px) {
+    html,
+    body {
+        width: 100%;
+        min-width: 0;
+        min-height: 100%;
+    }
+
+    body {
+        padding: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        align-items: stretch;
+        justify-content: stretch;
+        background-color: #fff;
+        overflow: hidden;
+    }
+
+    .phone-screen {
+        width: 100%;
+        max-width: none;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+}
+
+/* =========================================================
    АДАПТАЦИЯ ЗА ТЕЛЕФОНИ
    ========================================================= */
 
