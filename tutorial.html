@@ -399,40 +399,38 @@ html {
 body {
     margin: 0;
     min-height: 100vh;
-    display: grid;
-    place-items: center;
-    background: #e3e7e9;
-    overflow: hidden;
-}
-
-.app-shell {
-    width: min(100%, 480px);
-    height: min(920px, calc(100dvh - 40px));
-    position: relative;
-
+    min-height: 100dvh;
+    display: block;
+    background: var(--paper);
     overflow-x: hidden;
     overflow-y: auto;
+}
 
+/* На компютър ръководството използва целия прозорец,
+   без рамка и ограничение като корпус на телефон. */
+.app-shell {
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: auto;
+    position: relative;
+    overflow: visible;
     background: var(--paper);
-
-    border: 10px solid #292d30;
-    border-radius: 42px;
-
-    box-shadow: 0 24px 80px rgba(16, 24, 30, 0.22);
-
-    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overscroll-behavior: auto;
     scrollbar-width: thin;
     scrollbar-color: #aab2b8 transparent;
-
     container-type: inline-size;
 }
 
-/* Съдържанието се съобразява с ширината на екрана */
-
+/* Съдържанието остава центрирано и четимо на широк екран. */
 .app-shell .site-header,
 .app-shell .wrap {
-    width: calc(100% - 32px);
-    max-width: none;
+    width: min(1160px, calc(100% - 48px));
+    max-width: 1160px;
     margin-left: auto;
     margin-right: auto;
 }
